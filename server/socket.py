@@ -13,7 +13,7 @@ sio_app = socketio.ASGIApp(
 )
 
 # Salas virtuais do jogo
-game_rooms = {} # {room_id: {'players': [sid1, sid2], 'player_names': [sid1_name, sid2_name], 'status': 'waiting' | 'full', board: [None]*9, is_starting: bool}}
+game_rooms = {} # {room_id: {'players': [sid1, sid2], 'player_names': [sid1_name, sid2_name], 'status': 'waiting' | 'full', board: [None]*9, 'player_char': {'player_1': int, 'player_2': int}}}
 sid_to_room = {} # {sid: room_id}
 
 """
