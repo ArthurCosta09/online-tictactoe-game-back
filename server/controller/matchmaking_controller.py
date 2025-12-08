@@ -1,0 +1,117 @@
+from server import GameState
+
+class MatchmakingController:
+    """Handles matchmaking logic for finding and creating games"""
+    
+    def __init__(self, sio_server):
+        self.sio = sio_server
+        self.game_state = GameState()
+    
+    async def handle_find_match(self, sid, data):
+        """Handle player request to find a match"""
+        # Check if player is already in a room
+        if self.game_state.is_player_in_room(sid):
+            print(f"Player {sid} is already in room {self.game_state.get_player_room(sid)}. Ignoring duplicate.")
+            return
+        
+        player_name = data.get('name', 'Unknown')
+        
+        # Try to find an available room
+        available_room_id = self.game_state.find_available_room(exclude_sid=sid)
+        
+        if available_room_id:
+            # Join existing room
+            await self._join_existing_room(sid, player_name, available_room_id)
+        else:
+            # Create new room
+            await self._create_new_room(sid, player_name)
+    
+    async def _join_existing_room(self, sid, player_name, room_id):
+        """Join an existing waiting room"""
+        room = self.game_state.add_player_to_room(room_id, sid, player_name)
+        
+        if not room:
+            print(f'Failed to add player {sid} to room {room_id}')
+            return
+        
+        # Add player to Socket.IO room
+        await self.sio.enter_room(sid=sid, room=room_id)
+        
+        # Get player information
+        player1_sid = room['players'][0]
+        player2_sid = room['players'][1]
+        player1_name = room['player_names'][0]
+        player2_name = room['player_names'][1]
+        
+        print(f'Match found: {player1_sid} vs {player2_sid} in {room_id}')
+        
+        # Notify both players
+        await self.sio.emit(
+            'match_found',
+            {
+                'room_id': room_id,
+                'your_name': player1_name,
+                'opponent_sid': player2_sid,
+                'opponent_name': player2_name,
+                'start_game': True,
+                'first_move': True
+            },
+            to=player1_sid
+        )
+        
+        await self.sio.emit(
+            'match_found',
+            {
+                'room_id': room_id,
+                'your_name': player2_name,
+                'opponent_sid': player1_sid,
+                'opponent_name': player1_name,
+                'start_game': True,
+                'first_move': False
+            },
+            to=player2_sid
+        )
+    
+    async def _create_new_room(self, sid, player_name):
+        """Create a new room and wait for opponent"""
+        new_room_id = sid
+        self.game_state.create_room(new_room_id, sid, player_name)
+        
+        # Join Socket.IO room
+        await self.sio.enter_room(sid=sid, room=new_room_id)
+        
+        print(f'Player {sid} created new room {new_room_id} and waiting for opponent')
+        
+        # Notify player they are waiting
+        await self.sio.emit(
+            'waiting_opponent',
+            {
+                'room_id': new_room_id,
+                'start_game': False
+            },
+            to=sid
+        )
+        
+        print(f'Current rooms: {self.game_state.game_rooms}')
+    
+    async def handle_cancel_find_match(self, sid, data):
+        """Handle player canceling matchmaking"""
+        if not self.game_state.is_player_in_room(sid):
+            print(f'Player {sid} is not in any room. Ignoring cancel command.')
+            return
+        
+        room_id = self.game_state.get_player_room(sid)
+        result = self.game_state.remove_player_from_room(sid)
+        
+        if result:
+            # Notify opponent if they exist
+            if result['opponent_sid']:
+                await self.sio.emit('opponent_left', to=result['opponent_sid'])
+            
+            # Notify the canceling player
+            await self.sio.emit('cancel_search', to=sid)
+            
+            # Leave Socket.IO room
+            await self.sio.leave_room(sid=sid, room=room_id)
+            
+            print(f'Player {sid} canceled matchmaking in room {room_id}')
