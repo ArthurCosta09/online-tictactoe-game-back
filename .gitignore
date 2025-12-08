@@ -3,3 +3,8 @@
 
 /__pycache__/
 server/__pycache__/socket.cpython-312.pyc
+server/controller/__pycache__/matchmaking_controller.cpython-312.pyc
+
+/server/__pycache__/
+/server/controller/__pycache__/
+/server/model/__pycache__/
