@@ -1,5 +1,5 @@
 class GameState:
-    """Singleton class to manage game rooms and player sessions"""
+    """Classe Singleton que gerencia as salas e sessões dos jogadores"""
     
     _instance = None
     
@@ -11,37 +11,76 @@ class GameState:
         return cls._instance
     
     def get_room(self, room_id):
-        """Get room data by room_id"""
+        """Obter a sala pelo room_id"""
         return self.game_rooms.get(room_id)
     
+    def get_opponent_sid(self, sid, room_id):
+        """Obter o sid do oponente"""
+        room = self.get_room(room_id=room_id)
+
+        if not room:
+            return None
+        
+        players = room['players']
+
+        if len(players) < 2:
+            return None
+
+        for player_sid in players:
+            if player_sid != sid:
+                return player_sid
+            
     def get_player_room(self, sid):
-        """Get room_id for a player"""
+        """Obter o id da sala do jogador"""
         return self.sid_to_room.get(sid)
     
+    def set_player_char_room(self, sid, room_id, char_id):
+        """Alterar o id do personagem do jogador"""
+        room = self.get_room(room_id=room_id)
+
+        if room:
+            room['player_chars'][sid] = char_id
+    
     def create_room(self, room_id, player_sid, player_name):
-        """Create a new game room"""
+        """Criar nova sala"""
         self.game_rooms[room_id] = {
             'players': [player_sid],
             'player_names': [player_name],
             'status': 'waiting',
-            'board': [None] * 9
+            'board': [None] * 9,
+            'player_chars': {
+                player_sid: None
+            },
+            'player_ready': {},
+            'in_game': False
         }
         self.sid_to_room[player_sid] = room_id
         return self.game_rooms[room_id]
     
     def add_player_to_room(self, room_id, player_sid, player_name):
-        """Add a player to an existing room"""
+        """Adicionar jogador a uma sala existente"""
         if room_id in self.game_rooms:
             room = self.game_rooms[room_id]
+
+            if player_sid in room['players']:
+                self.sid_to_room[player_sid] = room_id
+                return room
+            
+            if len(room['players']) >= 2:
+                return None
+            
+            if len(room['players']) == 2:
+                room['status'] = 'full'
+            
             room['players'].append(player_sid)
             room['player_names'].append(player_name)
-            room['status'] = 'full'
+            room['player_chars'][player_sid] = None
             self.sid_to_room[player_sid] = room_id
             return room
         return None
     
     def remove_player_from_room(self, sid):
-        """Remove a player from their room"""
+        """Remover jogador da sala"""
         if sid not in self.sid_to_room:
             return None
         
@@ -75,12 +114,12 @@ class GameState:
         return {'room_deleted': False, 'opponent_sid': None}
     
     def find_available_room(self, exclude_sid=None):
-        """Find a room that is waiting for players"""
+        """Encontrar uma sala disponível"""
         for room_id, room_data in self.game_rooms.items():
-            if room_data.get('status') == 'waiting' and room_id != exclude_sid:
+            if room_data.get('status') == 'waiting' and exclude_sid not in room_data.get("players"):
                 return room_id
         return None
     
     def is_player_in_room(self, sid):
-        """Check if a player is already in a room"""
+        """Verifica se o jogador já esta em alguma sala"""
         return sid in self.sid_to_room

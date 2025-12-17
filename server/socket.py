@@ -1,5 +1,5 @@
 import socketio
-from server.controller import ConnectionController, MatchmakingController
+from server.controller import ConnectionController, MatchmakingController, PlayerselectController
 
 # Create Socket.IO server
 sio_server = socketio.AsyncServer(
@@ -12,11 +12,12 @@ sio_app = socketio.ASGIApp(
     socketio_path='root'
 )
 
-# Initialize controllers
-connection_controller = ConnectionController(sio_server)
-matchmaking_controller = MatchmakingController(sio_server)
+# Inicializar os controllers
+connection_controller = ConnectionController(sio_server=sio_server)
+matchmaking_controller = MatchmakingController(sio_server=sio_server)
+playerselect_controller = PlayerselectController(sio_server=sio_server)
 
-# Register event handlers
+# Registrar o controle de eventos
 @sio_server.on('connect')
 async def connect(sid, environ, auth):
     await connection_controller.handle_connect(sid, environ, auth)
@@ -32,3 +33,7 @@ async def find_match(sid, data):
 @sio_server.on('cancel_find_match')
 async def cancel_find_match(sid, data):
     await matchmaking_controller.handle_cancel_find_match(sid, data)
+
+@sio_server.on('player_change_char')
+async def player_change_char(sid, data):
+    return await playerselect_controller.handle_change_char(sid=sid, data=data)

@@ -74,7 +74,7 @@ class MatchmakingController:
     
     async def _create_new_room(self, sid, player_name):
         """Create a new room and wait for opponent"""
-        new_room_id = sid
+        new_room_id = f"room_{sid}"
         self.game_state.create_room(new_room_id, sid, player_name)
         
         # Join Socket.IO room

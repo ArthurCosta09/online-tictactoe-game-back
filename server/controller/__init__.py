@@ -1,2 +1,3 @@
 from server.controller.connection_controller import ConnectionController
 from server.controller.matchmaking_controller import MatchmakingController
+from server.controller.playerselect_controller import PlayerselectController
