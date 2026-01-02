@@ -1,4 +1,5 @@
 from server import GameState
+from socketio import AsyncServer
 
 class PlayerselectController:
     """Classe que gerencia a escolha da extensão pelo jogador"""
@@ -9,7 +10,7 @@ class PlayerselectController:
         2 - Erro sid
         3 - Erro seleção de mesmo char
     """
-    def __init__(self, sio_server):
+    def __init__(self, sio_server: AsyncServer):
         self.sio = sio_server
         self.game_state = GameState()
         
@@ -91,8 +92,9 @@ class PlayerselectController:
             return {'success': False, 'message': 'Erro interno no servidor', 'status': 1}
         
         
-    async def handle_select_char(self, sid):
+    async def handle_select_char(self, sid, data):
         room_id = self.game_state.sid_to_room.get(sid)
+        char_id = data.get('char_id')
 
         # Caso não encontre a sala do jogador
         if not room_id:
@@ -104,12 +106,48 @@ class PlayerselectController:
         opponent_sid = self.game_state.get_opponent_sid(sid=sid, room_id=room_id)
         
         # Verificar se o jogador já selecionou o personagem
-        if not room['player_ready'].get(sid) or room['player_ready'][sid] == False:
+        if (not room['player_ready'].get(sid) or room['player_ready'][sid] == False):
             room['player_ready'][sid] = True
+            room["player_chars"][sid] = char_id
 
-        
+            await self.sio.emit(
+                'opponent_select_char',
+                {
+                    'opponent_char_id': char_id,
+                    'is_selected': True
+                },
+                to=opponent_sid
+            )
 
-        
-        
+            await self.sio.emit(
+                'char_selected_success',
+                {
+                    'char_id': char_id,
+                    'is_selected': True
+                },
+                to=sid
+            )
+
+        # Caso o outro jogador ja tenha selecionado o personagem, a partida será iniciada
+        if room['player_ready'].get(opponent_sid) and room['player_ready'][opponent_sid] == True and room["player_chars"].get(opponent_sid):
+            await self.sio.emit(
+                'starting_match',
+                {
+                    'start_game': True
+                },
+                room=room_id
+            )
 
 
+    async def handle_player_exit_char_selection(self, sid):
+        room_id = self.game_state.get_player_room(sid=sid)
+
+        #* Remove o sid da sala (como vai restar so ele na sala, então a sala será removida e o oponente sera levado ao menu)
+        result = self.game_state.remove_player_from_room(sid=sid)
+
+        #* Remover o sid da sala do socketio caso a sala tenha sido removida no game_state
+        if result and result['room_deleted']:
+            await self.sio.leave_room(sid=sid, room=room_id)
+            await self.sio.close_room(room=room_id)
+
+            print("Room removed: ", room_id)
