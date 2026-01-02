@@ -1,15 +1,18 @@
 from server import GameState
+from socketio import AsyncServer
 
 class ConnectionController:
     """Handles player connections and disconnections"""
     
-    def __init__(self, sio_server):
+    def __init__(self, sio_server: AsyncServer):
         self.sio = sio_server
         self.game_state = GameState()
+
     
     async def handle_connect(self, sid, environ, auth):
         """Handle player connection"""
         print(f'{sid} connected')
+        
     
     async def handle_disconnect(self, sid, reason):
         """Handle player disconnection"""
