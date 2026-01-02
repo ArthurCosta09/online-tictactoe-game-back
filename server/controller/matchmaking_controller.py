@@ -1,9 +1,10 @@
 from server import GameState
+from socketio import AsyncServer
 
 class MatchmakingController:
     """Handles matchmaking logic for finding and creating games"""
     
-    def __init__(self, sio_server):
+    def __init__(self, sio_server: AsyncServer):
         self.sio = sio_server
         self.game_state = GameState()
     
@@ -49,11 +50,8 @@ class MatchmakingController:
         await self.sio.emit(
             'match_found',
             {
-                'room_id': room_id,
                 'your_name': player1_name,
-                'opponent_sid': player2_sid,
                 'opponent_name': player2_name,
-                'start_game': True,
                 'first_move': True
             },
             to=player1_sid
@@ -62,11 +60,8 @@ class MatchmakingController:
         await self.sio.emit(
             'match_found',
             {
-                'room_id': room_id,
                 'your_name': player2_name,
-                'opponent_sid': player1_sid,
                 'opponent_name': player1_name,
-                'start_game': True,
                 'first_move': False
             },
             to=player2_sid
