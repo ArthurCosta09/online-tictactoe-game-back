@@ -1,5 +1,5 @@
 import socketio
-from server.controller import ConnectionController, MatchmakingController, PlayerselectController
+from server.controller import ConnectionController, MatchmakingController, PlayerselectController, GameMatchController
 
 #* Create Socket.IO server
 sio_server = socketio.AsyncServer(
@@ -16,6 +16,7 @@ sio_app = socketio.ASGIApp(
 connection_controller = ConnectionController(sio_server=sio_server)
 matchmaking_controller = MatchmakingController(sio_server=sio_server)
 playerselect_controller = PlayerselectController(sio_server=sio_server)
+gamematch_controller = GameMatchController(sio_server=sio_server)
 
 #* --- CONTROLE DE EVENTOS ---
 
@@ -60,3 +61,15 @@ async def player_select_char(sid, data) -> None:
 @sio_server.on('cancel_char_selection')
 async def cancel_char_selection(sid) -> None:
     await playerselect_controller.handle_player_exit_char_selection(sid=sid)
+
+
+#* Movimento do jogador ao selecionar uma célula durante a inserção do X ou O
+@sio_server.on('player_move')
+async def player_move(sid, data) -> None:
+    await gamematch_controller.handle_player_move(sid=sid, data=data)
+
+
+#* Alternar vez dos jogadores
+@sio_server.on('player_turn')
+async def player_turn(sid, data):
+    await gamematch_controller.handle_player_turn(sid=sid, data=data)
