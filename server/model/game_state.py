@@ -52,7 +52,7 @@ class GameState:
             'players': [player_sid],
             'player_names': [player_name],
             'status': 'waiting',
-            'board': [None] * 9,
+            'board': [''] * 9,
             'player_chars': {
                 player_sid: None
             },
