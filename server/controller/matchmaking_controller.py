@@ -51,6 +51,8 @@ class MatchmakingController:
             'match_found',
             {
                 'your_name': player1_name,
+                'sid': player1_sid,
+                'opponent_sid': player2_sid,
                 'opponent_name': player2_name,
                 'first_move': True
             },
@@ -61,11 +63,16 @@ class MatchmakingController:
             'match_found',
             {
                 'your_name': player2_name,
+                'sid': player2_sid,
+                'opponent_sid': player1_sid,
                 'opponent_name': player1_name,
                 'first_move': False
             },
             to=player2_sid
         )
+
+        room['status'] = 'full'
+        
     
     async def _create_new_room(self, sid, player_name):
         """Create a new room and wait for opponent"""
