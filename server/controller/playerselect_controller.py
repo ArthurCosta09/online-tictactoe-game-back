@@ -19,9 +19,6 @@ class PlayerselectController:
         """Função que lida com a mudança de extensão toda vez que o usuário clica na logo quando esta escolhendo para selecionar"""
         
         try:
-            print(f"\n--- [DEBUG] INÍCIO DO CLIQUE ---")
-            print(f"1. Quem clicou (SID): {sid}")
-
             # Encontrar sala do jogador
             room_id = self.game_state.get_player_room(sid=sid)
 
@@ -137,6 +134,27 @@ class PlayerselectController:
                 },
                 room=room_id
             )
+
+            await self.sio.emit(
+                'player_char_selection',
+                {
+                    'player_char': room['player_chars'][sid],
+                    'opponent_char': room['player_chars'][opponent_sid]
+                },
+                to=sid
+            )
+
+            await self.sio.emit(
+                'player_char_selection',
+                {
+                    'player_char': room['player_chars'][opponent_sid],
+                    'opponent_char': room['player_chars'][sid]
+                },
+                to=opponent_sid
+            )
+
+            room['in_game'] = True
+
 
 
     async def handle_player_exit_char_selection(self, sid):
