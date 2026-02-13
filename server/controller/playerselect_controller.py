@@ -22,8 +22,6 @@ class PlayerselectController:
             # Encontrar sala do jogador
             room_id = self.game_state.get_player_room(sid=sid)
 
-            print(room_id)
-
             if not room_id:
                 return {'success': False, 'message': 'Sala não encontrada', 'status': 1}
 
@@ -90,71 +88,116 @@ class PlayerselectController:
         
         
     async def handle_select_char(self, sid, data):
-        room_id = self.game_state.sid_to_room.get(sid)
-        char_id = data.get('char_id')
+        try:
+            room_id = self.game_state.sid_to_room.get(sid)
+            char_id = data.get('char_id')
 
-        # Caso não encontre a sala do jogador
-        if not room_id:
-            return
-        
-        room = self.game_state.get_room(room_id=room_id)
+            # Caso não encontre a sala do jogador
+            if not room_id:
+                return
+            
+            room = self.game_state.get_room(room_id=room_id)
 
-        # Obter oponente
-        opponent_sid = self.game_state.get_opponent_sid(sid=sid, room_id=room_id)
-        
-        # Verificar se o jogador já selecionou o personagem
-        if (not room['player_ready'].get(sid) or room['player_ready'][sid] == False):
-            room['player_ready'][sid] = True
-            room["player_chars"][sid] = char_id
+            # Verificar se há estas chaves para validar a mudança de personagem
+            if 'player_ready' not in room:
+                room['player_ready'] = {}
+            if 'player_chars' not in room:
+                room['player_chars'] = {}
 
-            await self.sio.emit(
-                'opponent_select_char',
-                {
-                    'opponent_char_id': char_id,
-                    'is_selected': True
-                },
-                to=opponent_sid
-            )
+            # Obter oponente
+            opponent_sid = self.game_state.get_opponent_sid(sid=sid, room_id=room_id)
 
-            await self.sio.emit(
-                'char_selected_success',
-                {
-                    'char_id': char_id,
-                    'is_selected': True
-                },
-                to=sid
-            )
+            if not room['player_ready'].get(sid):
+                room['player_ready'][sid] = True
+                room["player_chars"][sid] = char_id
 
-        # Caso o outro jogador ja tenha selecionado o personagem, a partida será iniciada
-        if room['player_ready'].get(opponent_sid) and room['player_ready'][opponent_sid] == True and room["player_chars"].get(opponent_sid):
-            await self.sio.emit(
-                'starting_match',
-                {
-                    'start_game': True
-                },
-                room=room_id
-            )
+                # Avisa o oponente que eu estou pronto
+                if opponent_sid:
+                    await self.sio.emit(
+                        'opponent_select_char',
+                        {
+                            'opponent_char_id': char_id,
+                            'is_selected': True
+                        },
+                        to=opponent_sid
+                    )
 
-            await self.sio.emit(
-                'player_char_selection',
-                {
-                    'player_char': room['player_chars'][sid],
-                    'opponent_char': room['player_chars'][opponent_sid]
-                },
-                to=sid
-            )
+                # Avisa pra mim mesmo que estou pronto (confirmar com o front-end)
+                await self.sio.emit(
+                    'char_selected_success',
+                    {
+                        'char_id': char_id,
+                        'is_selected': True
+                    },
+                    to=sid
+                )
+            
+            # Verificar se o jogador já selecionou o personagem
+            if not room['player_ready'].get(sid):
+                room['player_ready'][sid] = True
+                room["player_chars"][sid] = char_id
 
-            await self.sio.emit(
-                'player_char_selection',
-                {
-                    'player_char': room['player_chars'][opponent_sid],
-                    'opponent_char': room['player_chars'][sid]
-                },
-                to=opponent_sid
-            )
+                await self.sio.emit(
+                    'opponent_select_char',
+                    {
+                        'opponent_char_id': char_id,
+                        'is_selected': True
+                    },
+                    to=opponent_sid
+                )
 
-            room['in_game'] = True
+                await self.sio.emit(
+                    'char_selected_success',
+                    {
+                        'char_id': char_id,
+                        'is_selected': True
+                    },
+                    to=sid
+                )
 
+            player_is_ready = room['player_ready'].get(sid)
+            opponent_is_ready = room['player_ready'].get(opponent_sid) if opponent_sid else False
+
+            if player_is_ready and opponent_is_ready:
+                if player_is_ready and opponent_is_ready:
+                    print(f"INICIANDO PARTIDA na sala {room_id}")
+                    
+                    # Envia sinal de início para a SALA inteira
+                    await self.sio.emit(
+                        'starting_match',
+                        {'start_game': True},
+                        room=room_id
+                    )
+
+                    # Envia dados finais dos personagens para garantir sincronia
+                    # Para MIM
+                    await self.sio.emit(
+                        'player_char_selection',
+                        {
+                            'player_char': room['player_chars'][sid],
+                            'opponent_char': room['player_chars'][opponent_sid]
+                        },
+                        to=sid
+                    )
+
+                    # Para o OPONENTE
+                    await self.sio.emit(
+                        'player_char_selection',
+                        {
+                            'player_char': room['player_chars'][opponent_sid],
+                            'opponent_char': room['player_chars'][sid]
+                        },
+                        to=opponent_sid
+                    )
+
+                    room['in_game'] = True
+                
+                return {'success': True}
+        except Exception as e:
+            import traceback
+            print("ERRO FATAL NO HANDLE_SELECT_CHAR:")
+            traceback.print_exc()
+            return {'success': False}
 
 
     async def handle_player_exit_char_selection(self, sid):
