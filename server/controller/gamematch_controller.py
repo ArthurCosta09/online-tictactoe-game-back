@@ -105,8 +105,6 @@ class GameMatchController:
         room_id = self.game_state.get_player_room(sid=sid)
         opponent_sid = self.game_state.get_opponent_sid(sid=sid, room_id=room_id)
 
-        print("Turn active")
-
         #* Enviar as informações da troca de oponentes
         await self.sio.emit(
             'set_turn',
