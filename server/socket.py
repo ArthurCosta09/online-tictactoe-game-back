@@ -13,10 +13,10 @@ sio_app = socketio.ASGIApp(
 )
 
 #* Inicializar os controllers
-connection_controller = ConnectionController(sio_server=sio_server)
-matchmaking_controller = MatchmakingController(sio_server=sio_server)
-playerselect_controller = PlayerselectController(sio_server=sio_server)
-gamematch_controller = GameMatchController(sio_server=sio_server)
+connection_controller = ConnectionController(sio_server=sio_server) #* Responsável pela conexão do usuário ao servidor
+matchmaking_controller = MatchmakingController(sio_server=sio_server) #* Responsável pela criação da partida
+playerselect_controller = PlayerselectController(sio_server=sio_server)#* Responsável pela seleção do personagem
+gamematch_controller = GameMatchController(sio_server=sio_server)#* Responsável pelas ações dentro da partida de cada sala
 
 #* --- CONTROLE DE EVENTOS ---
 
