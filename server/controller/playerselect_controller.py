@@ -3,13 +3,6 @@ from socketio import AsyncServer
 
 class PlayerselectController:
     """Classe que gerencia a escolha da extensão pelo jogador"""
-    """
-        Status requisição: 
-        0 - Sucesso
-        1 - Erro de sala 
-        2 - Erro sid
-        3 - Erro seleção de mesmo char
-    """
     def __init__(self, sio_server: AsyncServer):
         self.sio = sio_server
         self.game_state = GameState()
